@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Messages in Bottles — For Drishti</title>
+  <style>
+    :root {
+      --sky-top: #0b1f3a;
+      --sky-bottom: #3a6ea5;
+      --water-top: #1a4b7a;
+      --water-mid: #0e3a63;
+      --water-bottom: #072744;
+      --ink: #0b233a;
+      --accent: #f9e27d;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      color: white; overflow: hidden;
+      background: linear-gradient(to bottom, var(--sky-top), var(--sky-bottom) 40%, var(--water-top) 41%, var(--water-bottom));
+    }
+
+    /* Stars */
+    .stars, .stars::before, .stars::after {
+      content: ""; position: absolute; inset: 0; background-repeat: repeat; pointer-events: none;
+      background-image:
+        radial-gradient(2px 2px at 20px 30px, rgba(255,255,255,.8) 50%, transparent 51%),
+        radial-gradient(1.5px 1.5px at 130px 80px, rgba(255,255,255,.7) 50%, transparent 51%),
+        radial-gradient(1px 1px at 250px 120px, rgba(255,255,255,.6) 50%, transparent 51%),
+        radial-gradient(1px 1px at 340px 10px, rgba(255,255,255,.6) 50%, transparent 51%);
+      opacity: .7; animation: twinkle 6s infinite linear;
+    }
+    .stars::before { transform: translateY(-20px); opacity: .5; filter: blur(.2px); }
+    .stars::after { transform: translateY(-40px); opacity: .35; filter: blur(.4px); }
+    @keyframes twinkle { 0%,100%{opacity:.6} 50%{opacity:1} }
+
+    /* Ocean */
+    .ocean { position: absolute; inset: 0; display: grid; place-items: stretch; }
+    .wave { position: absolute; bottom: -5vh; left: 0; width: 200%; height: 45vh; pointer-events: none; }
+    .wave path { opacity: .85; }
+    .wave--1 { animation: drift 22s linear infinite; filter: brightness(1.05); }
+    .wave--2 { animation: drift 32s linear infinite; opacity: .7; transform: translateY(10px); }
+    .wave--3 { animation: drift 45s linear infinite; opacity: .5; transform: translateY(20px); }
+    @keyframes drift { from{ transform: translateX(0) } to { transform: translateX(-50%) } }
+
+    /* Bottles */
+    .bottles { position: absolute; inset: 40vh 0 0 0; }
+    .bottle {
+      position: absolute; width: 70px; aspect-ratio: .38/1; cursor: pointer; user-select: none;
+      transform-origin: center bottom;
+      animation: bob var(--bob,6s) ease-in-out infinite;
+      filter: drop-shadow(0 6px 6px rgba(0,0,0,.25));
+    }
+    @keyframes bob {
+      0%,100%{ transform: translateY(0) rotate(var(--rot, -4deg)); }
+      50%{ transform: translateY(-14px) rotate(calc(var(--rot, -4deg) * -1)); }
+    }
+    .bottle svg { display: block; width: 100%; height: 100%; }
+
+    /* HUD */
+    .hud { position: absolute; top: 16px; left: 16px; right: 16px; display: flex; align-items: center; gap: 12px; z-index: 5; }
+    .hud .chip {
+      background: rgba(255,255,255,.14); padding: 8px 12px; border-radius: 999px;
+      backdrop-filter: blur(6px); border: 1px solid rgba(255,255,255,.2); font-weight: 600;
+    }
+    .btn {
+      appearance: none; border: 0; padding: 10px 14px; border-radius: 999px; font-weight: 700; cursor: pointer;
+      color: #0a1b2f; background: var(--accent);
+      box-shadow: 0 6px 14px rgba(249, 226, 125,.28); transition: transform .12s ease, box-shadow .2s ease;
+    }
+    .btn:hover { transform: translateY(-1px); box-shadow: 0 10px 18px rgba(249, 226, 125,.35); }
+
+    /* Modal */
+    .backdrop { position: fixed; inset: 0; background: rgba(3,10,20,.55); display: none; place-items: center; padding: 24px; z-index: 10; }
+    .backdrop.show { display: grid; }
+    .card {
+      width: min(600px, 92vw); border-radius: 24px;
+      background: linear-gradient(180deg, rgba(255,255,255,.9), rgba(255,255,255,.82));
+      color: var(--ink); padding: 22px 22px 16px; box-shadow: 0 20px 60px rgba(0,0,0,.35);
+      border: 1px solid rgba(0,0,0,.08);
+    }
+    .card h2 { margin: 0 0 8px; font-size: 20px; letter-spacing: .3px; }
+    .card p { margin: 10px 0 18px; line-height: 1.55; font-size: 18px; }
+    .card .controls { display: flex; gap: 10px; justify-content: space-between; }
+    .ghost { background: rgba(0,0,0,.08); color: #0a1b2f; }
+    .muted { opacity: .8; font-size: 12px; margin-top: 8px; text-align: center; }
+
+    /* Footer note */
+    .footer {
+      position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
+      font-size: 13px; opacity: .8; text-align: center; padding: 6px 12px; border-radius: 999px;
+      background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); backdrop-filter: blur(6px);
+    }
+
+    /* Tiny toast for audio prompt */
+    .toast {
+      position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+      background: rgba(10, 27, 47, .85); color: #fff; padding: 10px 14px; border-radius: 12px;
+      font-size: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.35); z-index: 50; opacity: 0; pointer-events: none;
+      transition: opacity .35s ease;
+    }
+    .toast.show { opacity: 1; }
+
+    /* Responsive */
+    @media (max-width: 600px) {
+      .bottle { width: 56px; }
+      .card p { font-size: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stars"></div>
+
+  <div class="hud">
+    <span class="chip" id="found">0 / 0 messages found</span>
+    <button class="btn" id="toggleAudio" aria-pressed="false">Play Music</button>
+    <button class="btn" id="showAll">Open Log</button>
+  </div>
+
+  <!-- Audio (put your file 'music.mp3' in the same folder as this HTML) -->
+  <audio id="bgm" src="music.mp3" preload="none" loop></audio>
+
+  <main class="ocean" aria-label="Ocean scene with floating message bottles">
+    <!-- Waves (NOTE: class is 'wave' now, not 'waves') -->
+    <svg class="wave wave--1" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="w1" x1="0" y1="0" x2="0" y2="1">
+          <!-- Hard-coded colors for Safari compatibility -->
+          <stop offset="0%" stop-color="#1a4b7a"/>
+          <stop offset="100%" stop-color="#0e3a63"/>
+        </linearGradient>
+      </defs>
+      <path d="M0,160 C150,220 350,120 600,180 C850,240 1050,140 1200,200 L1200,300 L0,300 Z" fill="url(#w1)"></path>
+    </svg>
+
+    <svg class="wave wave--2" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="w2" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#14466f"/>
+          <stop offset="100%" stop-color="#072744"/>
+        </linearGradient>
+      </defs>
+      <path d="M0,180 C180,240 360,140 600,200 C840,260 1020,160 1200,220 L1200,300 L0,300 Z" fill="url(#w2)"></path>
+    </svg>
+
+    <svg class="wave wave--3" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0,200 C220,260 420,160 640,220 C860,280 1040,180 1200,240 L1200,300 L0,300 Z" fill="#041e36"></path>
+    </svg>
+
+    <!-- Bottles -->
+    <div class="bottles" id="bottles" aria-live="polite"></div>
+  </main>
+
+  <div class="footer">Click a floating bottle to open a secret message ✨</div>
+  <div class="toast" id="toast">Tap “Play Music” to start the soft soundtrack</div>
+
+  <!-- Modal -->
+  <div class="backdrop" id="backdrop" role="dialog" aria-modal="true" aria-labelledby="title">
+    <div class="card" role="document">
+      <h2 id="title">A note for Drishti</h2>
+      <p id="message">Hello</p>
+      <div class="controls">
+        <div style="display:flex; gap:10px;">
+          <button class="btn" id="prev">◀ Previous</button>
+          <button class="btn ghost" id="close">Close</button>
+          <button class="btn" id="next">Next ▶</button>
+        </div>
+        <button class="btn" id="copy">Copy Text</button>
+      </div>
+      <div class="muted" id="counter">1 / 1</div>
+    </div>
+  </div>
+
+  <script>
+    // ✨ Customize your messages here
+    const MESSAGES = [
+      "If the ocean could write, it would spell your name in every wave, Drishti.",
+      "You, Ocean and manifestations.",
+      "When the night gets quiet,The horizon reminds of the future you dreamt of.",
+      "In a sky full of stars, your eyes are my favorite constellation.",
+      "Promise: I will show up for you on sunshine days and rainy ones.",
+      "A small truth: I have stalked your profile a thousand times. Each time found a new details about you.",
+      "A confession : I have doubted your energy even after two months or so, and I had my own reasons too but With time passing by, There were never a single string that stood between you and my trust.",
+      "Let me be the shore where your worries come to rest.",
+      "Manifestation: manifesting a dream life in your dream college just exactly as you planned.",
+      "The Conclusion: I know the weight you carry above you and I am never gonna add on that, if ever I feel I am adding on to your misery, I will happily walk away into oblivion. I am here to heal, not to wound."
+    ];
+
+    const state = { i: 0, opened: new Set() };
+    const bottlesEl = document.getElementById('bottles');
+    const foundEl = document.getElementById('found');
+    const backdrop = document.getElementById('backdrop');
+    const messageEl = document.getElementById('message');
+    const counterEl = document.getElementById('counter');
+    const audio = document.getElementById('bgm');
+    const toast = document.getElementById('toast');
+
+    function updateFound(){ foundEl.textContent = `${state.opened.size} / ${MESSAGES.length} messages found`; }
+
+    // Create SVG bottle node
+    function createBottle(id, x, depth) {
+      const d = document.createElement('div');
+      d.className = 'bottle';
+      d.style.left = `${x}%`;
+      d.style.bottom = `${Math.random() * 14 + 2}vh`;
+      d.style.setProperty('--rot', (Math.random() * 8 - 4) + 'deg');
+      d.style.setProperty('--bob', (5 + Math.random() * 4) + 's');
+      d.style.zIndex = String(10 + depth);
+      d.setAttribute('role','button');
+      d.setAttribute('aria-label', 'Message bottle');
+      d.dataset.id = id;
+      d.innerHTML = `
+        <svg viewBox="0 0 120 320" aria-hidden="true">
+          <defs>
+            <linearGradient id="g${id}" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="rgba(255,255,255,.9)"/>
+              <stop offset="100%" stop-color="rgba(255,255,255,.6)"/>
+            </linearGradient>
+          </defs>
+          <g>
+            <rect x="52" y="8" width="16" height="34" rx="4" fill="#caa16a"/>
+            <rect x="50" y="42" width="20" height="10" rx="3" fill="#dfc497"/>
+            <path d="M20,80 C20,40 100,40 100,80 L100,250 C100,290 20,290 20,250 Z" fill="url(#g${id})" stroke="rgba(255,255,255,.75)"/>
+            <rect x="38" y="130" width="44" height="70" rx="4" fill="rgba(0,0,0,.06)"/>
+          </g>
+        </svg>`;
+      d.addEventListener('click', () => openMessage(id, d));
+      return d;
+    }
+
+    // Layout bottles across the ocean width
+    function layoutBottles() {
+      bottlesEl.innerHTML = '';
+      const spots = MESSAGES.length;
+      for (let i = 0; i < spots; i++) {
+        const x = (i + 0.5) * (100 / spots) + (Math.random() * 10 - 5);
+        const depth = Math.floor(Math.random() * 3);
+        bottlesEl.appendChild(createBottle(i, Math.max(2, Math.min(96, x)), depth));
+      }
+      updateFound();
+    }
+
+    // Modal controls
+    const show = () => backdrop.classList.add('show');
+    const hide = () => backdrop.classList.remove('show');
+
+    function openMessage(index, el) {
+      state.i = index; state.opened.add(index); updateFound();
+      el.style.opacity = .35; el.style.pointerEvents = 'none';
+      renderMessage(); show();
+    }
+    function renderMessage() {
+      messageEl.textContent = MESSAGES[state.i];
+      counterEl.textContent = `${state.i + 1} / ${MESSAGES.length}`;
+    }
+
+    // Buttons
+    document.getElementById('next').addEventListener('click', () => { state.i = (state.i + 1) % MESSAGES.length; renderMessage(); });
+    document.getElementById('prev').addEventListener('click', () => { state.i = (state.i - 1 + MESSAGES.length) % MESSAGES.length; renderMessage(); });
+    document.getElementById('close').addEventListener('click', hide);
+
+    // Copy
+    document.getElementById('copy').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(MESSAGES[state.i]); alert('Copied to clipboard!'); }
+      catch { alert('Copy not supported here.'); }
+    });
+
+    // Soft music
+    const toggle = document.getElementById('toggleAudio');
+    let fading = null;
+    function fadeTo(target = 0.35, ms = 2500) {
+      if (!audio) return;
+      if (fading) cancelAnimationFrame(fading);
+      const startVol = audio.volume || 0;
+      const start = performance.now();
+      function step(t) {
+        const k = Math.min(1, (t - start) / ms);
+        audio.volume = startVol + (target - startVol) * k;
+        if (k < 1) { fading = requestAnimationFrame(step); }
+      }
+      fading = requestAnimationFrame(step);
+    }
+    async function startAudio() {
+      try {
+        audio.volume = 0;
+        await audio.play();
+        toggle.textContent = 'Pause Music'; toggle.setAttribute('aria-pressed','true');
+        fadeTo(0.35, 2500);
+        hideToast();
+      } catch { showToast(); }
+    }
+    window.addEventListener('load', () => { startAudio(); });
+    const firstInteract = () => { startAudio(); window.removeEventListener('pointerdown', firstInteract); };
+    window.addEventListener('pointerdown', firstInteract, { once: true });
+    toggle.addEventListener('click', async () => {
+      if (audio.paused) { await startAudio(); }
+      else { audio.pause(); toggle.textContent = 'Play Music'; toggle.setAttribute('aria-pressed','false'); }
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && !audio.paused) audio.pause();
+      else if (!document.hidden && toggle.getAttribute('aria-pressed') === 'true') startAudio();
+    });
+    let toastTimer;
+    function showToast() { toast.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, 3500); }
+    function hideToast() { toast.classList.remove('show'); }
+
+    // Init
+    layoutBottles();
+    window.addEventListener('resize', layoutBottles);
+  </script>
+</body>
+</html>
